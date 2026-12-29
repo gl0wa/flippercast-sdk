@@ -15,7 +15,7 @@ mkdirSync('dist', { recursive: true });
 writeFileSync('dist/validators.cjs', standalone(ajv, validators));
 const result = await build({
   entryPoints: ['src/sdk.js'], outfile: 'dist/sdk.js', bundle: true,
-  format: 'esm', platform: 'browser', target: 'es2020', metafile: true, minify: true,
+  format: 'esm', platform: 'browser', target: 'es2020', metafile: true, minify: false,  banner: { js: '// FlipperCast SDK. Generated from src/sdk.js and schemas/ by scripts/build.js. See THIRD_PARTY.txt.' },
 });
 const dependencies = new Set(Object.keys(result.metafile.inputs)
   .filter(path => path.startsWith('node_modules/'))
