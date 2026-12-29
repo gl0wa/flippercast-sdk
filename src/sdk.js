@@ -47,19 +47,13 @@ function decode(text) {
   return value;
 }
 
-function permissionsFor(main) {
-  switch (main.type) {
-    case 'action': return [];
-    case 'signal': return main.bands.map(band => 'signal.' + band);
-    case 'player': return ['player.sd'];
-    case 'controller': return ['controller.input'];
-  }
-}
-
 function schemaError({ instancePath, keyword, params, message }) {
   const path = instancePath || '/';
   if (keyword === 'const' && path.endsWith('/schemaVersion')) {
     return path + ' unsupported schema version, expected ' + supported;
+  }
+  if (keyword === 'enum') {
+    return path + ' expected one of ' + JSON.stringify(params.allowedValues);
   }
   if (keyword === 'additionalProperties') {
     return path + ' unexpected property ' + JSON.stringify(params.additionalProperty.slice(0, 64));
@@ -69,16 +63,12 @@ function schemaError({ instancePath, keyword, params, message }) {
 
 function inspect(kind, value) {
   checkKind(kind);
+  if (value && Object.hasOwn(value, 'schemaVersion') && value.schemaVersion !== supported) {
+    return ['/schemaVersion unsupported schema version, expected ' + supported];
+  }
   const check = validators[kind];
   if (!check(value)) return check.errors.map(schemaError);
   const errors = [];
-  if (kind === 'package') {
-    const expected = permissionsFor(value.main);
-    const actual = value.manifest.permissions;
-    if (expected.length !== actual.length || !expected.every(p => actual.includes(p))) {
-      errors.push('/manifest/permissions expected ' + JSON.stringify(expected));
-    }
-  }
   if (kind === 'catalog') {
     const ids = new Set();
     const paths = new Set();
@@ -163,4 +153,3 @@ export async function verifyPackage(bytes, release) {
   if (!equal(pkg.manifest, release.manifest)) throw new Error('Manifest mismatch');
   return pkg;
 }
-

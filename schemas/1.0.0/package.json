@@ -122,5 +122,216 @@
     "extensions": {
       "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/extensions"
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "action"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  []
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "player"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  [
+                    "player.sd"
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "controller"
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  [
+                    "controller.input"
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "signal"
+              },
+              "bands": {
+                "const": [
+                  "wifi"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  [
+                    "signal.wifi"
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "signal"
+              },
+              "bands": {
+                "const": [
+                  "subghz"
+                ]
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  [
+                    "signal.subghz"
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "type": "object",
+            "properties": {
+              "type": {
+                "const": "signal"
+              },
+              "bands": {
+                "type": "array",
+                "minItems": 2
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "manifest": {
+            "type": "object",
+            "properties": {
+              "permissions": {
+                "enum": [
+                  [
+                    "signal.wifi",
+                    "signal.subghz"
+                  ],
+                  [
+                    "signal.subghz",
+                    "signal.wifi"
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
