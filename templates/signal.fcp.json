@@ -1,0 +1,37 @@
+{
+  "schemaVersion": "1.0.0",
+  "manifest": {
+    "schemaVersion": "1.0.0",
+    "id": "org.example.signal",
+    "version": "1.0.0",
+    "name": "Channel Watch",
+    "description": "View sampled Wi-Fi channel activity.",
+    "author": "Example Studio",
+    "source": "https://github.com/gl0wa/flippercast-sdk",
+    "license": "MIT",
+    "category": "tools",
+    "artwork": {
+      "glyph": "RF",
+      "color": "#136068"
+    },
+    "entry": "main",
+    "runtime": "^1.0.0",
+    "sdk": "^1.0.0",
+    "boards": [
+      "any"
+    ],
+    "modes": [
+      "local",
+      "hybrid"
+    ],
+    "permissions": [
+      "signal.wifi"
+    ]
+  },
+  "main": {
+    "type": "signal",
+    "bands": [
+      "wifi"
+    ]
+  }
+}

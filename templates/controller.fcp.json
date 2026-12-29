@@ -1,0 +1,35 @@
+{
+  "schemaVersion": "1.0.0",
+  "manifest": {
+    "schemaVersion": "1.0.0",
+    "id": "org.example.controller",
+    "version": "1.0.0",
+    "name": "Gamepad Check",
+    "description": "Test inputs for two players.",
+    "author": "Example Studio",
+    "source": "https://github.com/gl0wa/flippercast-sdk",
+    "license": "MIT",
+    "category": "tools",
+    "artwork": {
+      "glyph": "P2",
+      "color": "#423970"
+    },
+    "entry": "main",
+    "runtime": "^1.0.0",
+    "sdk": "^1.0.0",
+    "boards": [
+      "any"
+    ],
+    "modes": [
+      "local",
+      "hybrid"
+    ],
+    "permissions": [
+      "controller.input"
+    ]
+  },
+  "main": {
+    "type": "controller",
+    "players": 2
+  }
+}

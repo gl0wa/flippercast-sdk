@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/release.json",
+  "title": "FlipperCast release 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "manifest",
+    "path",
+    "size",
+    "sha256"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "manifest": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/manifest.json"
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 96,
+      "pattern": "^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$"
+    },
+    "size": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 16384
+    },
+    "sha256": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "extensions": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/extensions"
+    }
+  }
+}

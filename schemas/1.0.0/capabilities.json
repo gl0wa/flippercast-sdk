@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/capabilities.json",
+  "title": "FlipperCast capabilities 1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "runtime",
+    "sdk",
+    "board",
+    "mode",
+    "permissions"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "runtime": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version"
+    },
+    "sdk": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version"
+    },
+    "board": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board",
+      "not": {
+        "const": "any"
+      }
+    },
+    "mode": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/mode"
+    },
+    "permissions": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions"
+    },
+    "extensions": {
+      "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/extensions"
+    }
+  }
+}

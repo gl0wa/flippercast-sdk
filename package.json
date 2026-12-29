@@ -1,0 +1,28 @@
+{
+  "name": "@gl0wa/flippercast-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline declarative package tools for FlipperCast",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "bin": {
+    "flippercast": "bin/flippercast.js"
+  },
+  "exports": "./dist/sdk.js",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "npm run build && node --test",
+    "simulator": "npm run build && node scripts/serve.js"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1"
+  },
+  "devDependencies": {
+    "ajv": "8.21.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  }
+}
