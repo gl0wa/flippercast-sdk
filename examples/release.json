@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "1.0.0",
+  "manifest": {
+    "schemaVersion": "1.0.0",
+    "id": "org.example.dice",
+    "version": "1.0.0",
+    "name": "Pocket Dice",
+    "description": "Press OK to roll a six-sided die.",
+    "author": "Example Studio",
+    "source": "https://github.com/gl0wa/flippercast-sdk",
+    "license": "MIT",
+    "category": "games",
+    "artwork": {
+      "glyph": "D6",
+      "color": "#12645C"
+    },
+    "entry": "main",
+    "runtime": "^1.0.0",
+    "sdk": "^1.0.0",
+    "boards": [
+      "any"
+    ],
+    "modes": [
+      "local",
+      "hybrid"
+    ],
+    "permissions": []
+  },
+  "path": "dice.fcp.json",
+  "size": 669,
+  "sha256": "d22fae80afa0776a2a24eeda15352b080a7dd44c44778dfd49423365252dd965"
+}
