@@ -1,0 +1,46 @@
+name: SDK
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build, test and verify fixtures
+        run: |
+          node -v
+          npm -v
+          google-chrome --version
+          npm test
+          node bin/flippercast.js verify examples/catalog.json examples/capabilities.json
+      - name: Record input revision and checksums
+        run: |
+          git rev-parse HEAD > dist/REVISION
+          cp LICENSE dist/
+          (cd dist && sha256sum sdk.js THIRD_PARTY.txt LICENSE REVISION > SHA256SUMS)
+          npm run build
+          (cd dist && sha256sum --check SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: flippercast-sdk-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            dist/sdk.js
+            dist/LICENSE
+            dist/THIRD_PARTY.txt
+            dist/SHA256SUMS
+            dist/REVISION

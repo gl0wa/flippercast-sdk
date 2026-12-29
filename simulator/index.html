@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FlipperCast · Package simulator</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <div><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="3"><path d="M4 13V5h24v20H18M3 17q11 0 11 11M3 23q5 0 5 5"/></svg>FlipperCast</div>
+    <span>SDK 1.0.0</span>
+  </header>
+  <main>
+    <h1>Package simulator</h1>
+    <p>Preview a declarative app with simulated inputs. Files stay in this tab.</p>
+    <div class="workspace">
+      <section>
+        <div class="toolbar">
+          <label>Template
+            <select id="template">
+              <option value="dice">Dice</option><option value="signal">Signal</option>
+              <option value="player">Player</option><option value="controller">Controller</option>
+            </select>
+          </label>
+          <button id="open">Open file</button><input id="file" type="file" accept=".json" hidden>
+        </div>
+        <textarea id="editor" aria-label="Package JSON" spellcheck="false" autocapitalize="off"></textarea>
+        <div class="toolbar">
+          <button id="run" class="primary">Run preview</button>
+          <button id="save">Export package</button>
+        </div>
+        <output id="status" role="status"></output>
+      </section>
+      <section>
+        <div class="toolbar">
+          <strong>TV preview</strong>
+          <label>Mode <select id="mode"><option value="local">Local</option><option value="hybrid">Hybrid</option></select></label>
+        </div>
+        <div class="screen" aria-live="polite">
+          <span id="badge">SIMULATED</span>
+          <h2 id="name"></h2>
+          <div id="result"></div>
+          <p id="detail"></p>
+        </div>
+        <div id="pad" aria-label="Simulated remote">
+          <button data-key="ArrowLeft" aria-label="Left">←</button>
+          <button data-key="Enter">OK</button>
+          <button data-key="ArrowRight" aria-label="Right">→</button>
+        </div>
+        <p id="hint"></p>
+        <p id="permissions"></p>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

@@ -23,3 +23,7 @@ const dependencies = new Set(Object.keys(result.metafile.inputs)
 const notices = [...dependencies].sort().map(dir =>
   dir.slice('node_modules/'.length) + '\n' + readFileSync(dir + '/LICENSE', 'utf8'));
 writeFileSync('dist/THIRD_PARTY.txt', notices.join('\n\n'));
+
+const templates = Object.fromEntries(['dice', 'signal', 'player', 'controller'].map(kind =>
+  [kind, readFileSync('templates/' + kind + '.fcp.json', 'utf8')]));
+writeFileSync('dist/templates.js', 'export default ' + JSON.stringify(templates) + ';\n');

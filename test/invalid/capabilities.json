@@ -1,0 +1,12 @@
+{
+  "schemaVersion": "2.0.0",
+  "runtime": "1.0.0",
+  "sdk": "1.0.0",
+  "board": "esp32-s2",
+  "mode": "local",
+  "permissions": [
+    "signal.wifi",
+    "player.sd",
+    "controller.input"
+  ]
+}

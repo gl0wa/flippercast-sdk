@@ -1,0 +1,37 @@
+* { box-sizing: border-box }
+body { margin: 0; color: #172f30; background: #f5f6f2; font: 16px/1.5 system-ui,sans-serif }
+header, main { width: min(1190px,94%); margin: auto }
+header, header div, .toolbar, #pad { display:flex; align-items:center; gap: .6rem }
+header, .toolbar { justify-content: space-between }
+header { padding: 1.25rem 0; border-bottom: 1px solid #d5dad6; font-size: .85rem }
+header div { font-size: 1.2rem; font-weight: 750; letter-spacing: -.04em }
+svg { color: #107764 }
+h1 { margin: 2rem 0 .25rem; font-size: clamp(2rem,4vw,3rem); line-height: 1.1; letter-spacing: -.05em }
+p { color:#526160; margin: .6rem 0 }
+.workspace { display:grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1.35rem; margin: 2rem 0 }
+section { padding: clamp(.85rem,2vw,1.5rem); background:white; border: 1px solid #dde3dc; border-radius: 1rem; min-width: 0 }
+.toolbar { flex-wrap:wrap; font-weight: 600 }
+button, select { font: 600 .9rem/1.25 system-ui; padding: .7rem .85rem; border:1px solid #c8d2cf; border-radius: .55rem; background: white; color:inherit; cursor:pointer }
+button:hover, select:hover { background:#e4f2ee }
+.primary, [data-key=Enter] { color:white; background:#126451; border-color:#126451 }
+.primary:hover, [data-key=Enter]:hover { background:#094b3c }
+:focus-visible { outline:3px solid #cb6400; outline-offset:3px }
+textarea, .screen { display:block; width:100%; margin: 1.25rem 0; border-radius:.6rem }
+textarea { min-height: 24rem; height: 45vh; resize:vertical; font: .85rem/1.6 ui-monospace,monospace; padding: 1rem; background: #f5f7f6; color: #193e37; border:1px solid #d3ded9 }
+output, section p { font-size:.9rem; overflow-wrap:anywhere }
+output { display:block; white-space: pre-wrap; color:#146052; margin-top:1rem }
+.error { color:#9d3120 }
+.screen { min-height: 18rem; aspect-ratio: 16/9; padding:1rem; display:flex; flex-direction:column; justify-content:center; align-items:center; overflow-wrap:anywhere; text-align:center; color:#e7fff8; background:radial-gradient(ellipse at 50% 140%,#176656,#0a2427 80%) }
+.screen > * { max-width:100% }
+#badge { font-size:.7rem; font-weight:700; letter-spacing:.15em; color:#98cec1 }
+h2 { font-size:1.35rem; margin:.6rem 0 }
+#result { color:#cff695; font-size:clamp(2rem,4.6vw,4rem); line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums }
+.screen p { color:#c9e6de }
+#pad { justify-content:center; margin-bottom:1rem }
+#pad button { min-width:4rem; min-height:3rem; font-size:1.1rem }
+#hint, #permissions { text-align:center }
+@media (max-width: 820px) {
+  .workspace { grid-template-columns:100% }
+  textarea { min-height:14rem; height:33vh; font-size:1rem }
+  .screen { aspect-ratio:auto }
+}
