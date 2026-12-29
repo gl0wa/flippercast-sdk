@@ -73,3 +73,5 @@ Fork the repository, pin your downstream consumer to a reviewed commit and use t
 MIT licensed. Third-party components retain their own terms.
 
 [Core](https://github.com/gl0wa/flippercast) · [Receiver](https://github.com/gl0wa/flippercast-receiver) · [Apps](https://github.com/gl0wa/flippercast-apps) · [Catalog](https://github.com/gl0wa/flippercast-catalog) · [Dice](https://github.com/gl0wa/flippercast-dice)
+
+Browser builds preserve identifiers and formatting. The generated validators come from the versioned schemas via Ajv standalone. Inspect the handwritten checks in [src/sdk.js](src/sdk.js) and reproduce the shipped module with `npm ci --ignore-scripts && npm run build`.
