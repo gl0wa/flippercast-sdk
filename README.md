@@ -20,23 +20,27 @@ npm run simulator
 1. Open [the simulator](http://127.0.0.1:4173) in a modern browser. Choose **Open file** and load `my-dice.fcp.json`. The other templates are `signal`, `player` and `controller`.
 2. Change `manifest.id` to a name under a domain you control, e.g. `org.example.tabletop` for a test. Edit the author, project source, license, name and description. Set `main.action.count` to 2. Choose **Run preview** and press **OK** to roll. Try both modes. Change the count to 9 and run again to see the validation error.
 3. Restore a valid count and select **Export package**. Save the download as `tabletop.fcp.json` in the repository root. Stop the simulator with Ctrl+C. Exporting writes fresh bytes, so always regenerate the release after edits.
-4. Pack into a fresh directory, then add the release to a local copy of the sample catalog.
+4. Build a verified local catalog in a new directory. Replace the example catalog ID, name, publisher and public HTTPS repository URL with your own before sharing.
 
 ```sh
-node bin/flippercast.js validate package tabletop.fcp.json
-node bin/flippercast.js pack tabletop.fcp.json out
-node --input-type=module <<'JS'
-import fs from 'node:fs';
-const catalog = JSON.parse(fs.readFileSync('examples/catalog.json'));
-catalog.releases = [JSON.parse(fs.readFileSync('out/release.json'))];
-fs.writeFileSync('out/catalog.json', JSON.stringify(catalog, null, 2) + '\n');
-JS
+node bin/flippercast.js catalog out \
+  --namespace org.example.store --name "Tabletop Games" \
+  --publisher "Example Studio" --source https://github.com/example/tabletop \
+  tabletop.fcp.json
 node bin/flippercast.js verify out/catalog.json examples/capabilities.json
 ```
 
-5. Give the catalog its own ID, name, publisher and source before sharing. Verify again. Copy the index and referenced files together to a local snapshot or your chosen static HTTPS origin. Keep each version at a fresh immutable filename or snapshot. For a public submission, review the [catalog project](https://github.com/gl0wa/flippercast-catalog) and submit a PR explicitly using your own GitHub account. The tools never upload files.
+5. Copy the index and referenced files together to a local snapshot or your chosen static HTTPS origin. Keep each version at a fresh immutable filename or snapshot. For a public submission, review the [catalog project](https://github.com/gl0wa/flippercast-catalog) and submit a PR explicitly using your own GitHub account. The tools never upload files.
 
 **Simulator scope** — The page binds to loopback and has no backend, telemetry, external fonts or network APIs for packages. Tap the remote or press arrows and Enter with page focus. Signal readings, controller slots, playback state and the esp32-s2 capability profile are synthetic. Hybrid mode exercises compatibility only. There is no Google CAF, real audio, device discovery or hardware access. Real hybrid receivers depend on proprietary Google services. The standalone SDK has no vendor runtime dependency beyond the host browser or Node.js.
+
+## Build an offline catalog
+
+`catalog` takes all four flags once. `--namespace` sets the catalog's dotted `id` and leaves app IDs unchanged. The source URL is metadata only. For multiple apps, list the files in the desired release order, for example `tabletop.fcp.json tools/signal.fcp.json` in place of the last argument above.
+
+Supply 1–64 regular packages with distinct app IDs and distinct lowercase basenames such as `signal.fcp.json`. Each basename becomes a sibling of `catalog.json`. The CLI rejects package symlinks, `..` path components, invalid metadata and existing destinations. It checks the 16 KiB package and 256 KiB serialized catalog limits before creating the directory.
+
+Use a local filesystem with hard links. The CLI copies the original bytes, reads back and verifies the releases, then links the completed index into place as `catalog.json`. It attempts cleanup on errors or Ctrl+C. A forced stop may leave an incomplete directory. Discard it if the index is missing, otherwise run `verify` before using it. Always rebuild into a fresh directory.
 
 ## Verify and integrate
 
