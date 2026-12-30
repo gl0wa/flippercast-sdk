@@ -1,15 +1,16 @@
 #!/usr/bin/env node
 import { constants as flags } from 'node:fs';
-import { link, mkdir, open, rmdir, unlink, writeFile } from 'node:fs/promises';
-import { basename, dirname, join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { link, lstat, mkdir, open, rmdir, unlink, writeFile } from 'node:fs/promises';
+import { basename, dirname, join, resolve } from 'node:path';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
 import { compatibility, limits, makeRelease, parse, verifyPackage } from '../dist/sdk.js';
 
 const help = `flippercast validate <package|manifest|release|catalog|capabilities> <file>
 flippercast pack <name.fcp.json> <new-directory>
 flippercast catalog <new-directory> --namespace <catalog-id> --name <name>
-  --publisher <publisher> --source <https-repo> <name.fcp.json>...
-flippercast verify <catalog.json> [capabilities.json]
+  --publisher <publisher> --source <https-repo> [--previous <catalog.json>]... <name.fcp.json>...
+flippercast import <catalog.json> <new-directory> [--previous <catalog.json>]...
+flippercast verify <catalog.json> [capabilities.json] [--previous <catalog.json>]...
 flippercast init <dice|signal|player|controller> <new-file>`;
 
 // Limit reads even if a file grows after stat. Reject symlinks, pipes and devices.
@@ -32,26 +33,74 @@ async function read(path, kind) {
   }
 }
 
-async function verify(index, target, verbose) {
-  const catalog = parse('catalog', await read(index, 'catalog'));
-  const host = target && parse('capabilities', await read(target, 'capabilities'));
+// Check ancestors before opening a file. O_NOFOLLOW only covers the final name.
+// As with publication, the caller must keep the selected tree stable during use.
+async function checkPath(path) {
+  if (path.split(/[\\/]/).includes('..')) throw new Error('Parent traversal is not allowed');
+  const parents = [];
+  for (let dir = dirname(resolve(path)); dir !== dirname(dir); dir = dirname(dir)) {
+    // macOS exposes its system temporary directories through these root aliases.
+    if (process.platform === 'darwin' && (dir === '/tmp' || dir === '/var')) break;
+    parents.push(dir);
+  }
+  for (const dir of parents.reverse()) {
+    if ((await lstat(dir)).isSymbolicLink()) throw new Error('Symlink directory: ' + dir);
+  }
+}
+
+async function readCatalog(path) {
+  await checkPath(path);
+  const index = await read(path, 'catalog');
+  return { index, catalog: parse('catalog', index) };
+}
+
+// Only the caller can associate trusted, retained indexes with this origin.
+// Metadata equality cannot establish that two snapshots share an author.
+async function checkHistory(catalog, previous = []) {
+  const releases = new Map(catalog.releases.map(r => [r.manifest.id, r]));
+  for (const path of previous) {
+    const { catalog: prior } = await readCatalog(path);
+    for (const key of ['id', 'publisher', 'source']) {
+      if (prior[key] !== catalog[key]) throw new Error(path + ': catalog ' + key + ' changed');
+    }
+    for (const old of prior.releases) {
+      const { id, version } = old.manifest;
+      const current = releases.get(id);
+      if (!current) continue;
+      if (current.manifest.version === version) {
+        if (!isDeepStrictEqual(current, old)) {
+          throw new Error(path + ': immutable release changed for ' + id + ' ' + version);
+        }
+      } else {
+        const before = version.split('.').map(Number);
+        const after = current.manifest.version.split('.').map(Number);
+        const i = before.findIndex((value, i) => value !== after[i]);
+        if (after[i] < before[i]) throw new Error(path + ': downgrade for ' + id + ' from ' + version);
+      }
+    }
+  }
+}
+
+async function verifiedPackages(directory, catalog, host) {
+  const packages = [];
   for (const release of catalog.releases) {
     try {
-      const bytes = await read(join(dirname(index), release.path), 'package');
+      const bytes = await read(join(directory, release.path), 'package');
       const { manifest } = await verifyPackage(bytes, release);
       const reasons = host ? compatibility(manifest, host) : [];
       if (reasons.length) throw new Error(reasons.join(', '));
-      if (verbose) console.log('Verified', manifest.id, manifest.version);
+      packages.push({ release, bytes });
     } catch (error) {
       throw new Error(release.path + ': ' + error.message);
     }
   }
-  return catalog.releases.length;
+  return packages;
 }
 
 // Reserve the directory exclusively. Publish the verified index last, without
 // replacing an existing entry, even if another writer races us.
-async function publish(directory, packages, index) {
+async function publish(directory, packages, index, catalog) {
+  await checkPath(directory);
   const pending = join(directory, '.catalog.tmp');
   const created = [];
   const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'];
@@ -71,13 +120,16 @@ async function publish(directory, packages, index) {
   let reserved = false;
   for (const signal of signals) process.on(signal, interrupt);
   try {
-    await mkdir(directory);
+    await mkdir(directory, { mode: 0o700 });
     reserved = true;
     for (const { release, bytes } of packages) await write(join(directory, release.path), bytes);
     await write(pending, index);
-    await verify(pending);
+    await verifiedPackages(directory, catalog);
+    if (!(await read(pending, 'catalog')).equals(index)) throw new Error('Catalog readback mismatch');
     controller.signal.throwIfAborted();
     await link(pending, join(directory, 'catalog.json'));
+    // The link commits a complete snapshot. A cleanup error cannot undo it.
+    await unlink(pending).catch(err => console.error('Published with temporary file:', err.message));
   } catch (error) {
     // Only remove files we created. Never recursively delete a raced-in entry.
     await Promise.allSettled(created.map(path => unlink(path)));
@@ -86,25 +138,19 @@ async function publish(directory, packages, index) {
   } finally {
     for (const signal of signals) process.off(signal, interrupt);
   }
-  await unlink(pending);
 }
 
-async function catalog(args) {
-  const fields = ['namespace', 'name', 'publisher', 'source'];
-  const { values, positionals: [directory, ...files] } = parseArgs({
-    args, allowPositionals: true,
-    options: Object.fromEntries(fields.map(key => [key, { type: 'string', multiple: true }])),
-  });
-  if (!directory || !files.length || fields.some(key => values[key]?.length !== 1)) {
+const catalogFields = ['namespace', 'name', 'publisher', 'source'];
+
+async function generate([directory, ...files], values) {
+  if (!directory || !files.length || catalogFields.some(key => values[key]?.length !== 1)) {
     throw new Error(help);
   }
   if (files.length > 64) throw new Error('Expected at most 64 packages');
-  if ([directory, ...files].some(path => path.split(/[\\/]/).includes('..'))) {
-    throw new Error('Parent traversal is not allowed');
-  }
   const packages = [];
   for (const path of files) {
     try {
+      await checkPath(path);
       const bytes = await read(path, 'package');
       packages.push({ bytes, release: await makeRelease(bytes, basename(path)) });
     } catch (error) {
@@ -116,13 +162,37 @@ async function catalog(args) {
     publisher: values.publisher[0], source: values.source[0],
     releases: packages.map(pkg => pkg.release),
   }, null, 2) + '\n');
-  parse('catalog', index);
-  await publish(directory, packages, index);
+  const catalog = parse('catalog', index);
+  await checkHistory(catalog, values.previous);
+  await publish(directory, packages, index, catalog);
   console.log('Created', join(directory, 'catalog.json'), '– verified packages:', packages.length);
 }
 
+async function catalogCommand(cmd, args) {
+  const options = { previous: { type: 'string', multiple: true } };
+  if (cmd === 'catalog') {
+    for (const key of catalogFields) options[key] = { type: 'string', multiple: true };
+  }
+  const { values, positionals } = parseArgs({ args, allowPositionals: true, options });
+  if (cmd === 'catalog') return generate(positionals, values);
+
+  const [path, target, ...extra] = positionals;
+  if (!path || extra.length || (cmd === 'import' && !target)) throw new Error(help);
+  const { index, catalog } = await readCatalog(path);
+  await checkHistory(catalog, values.previous);
+  const host = cmd === 'verify' && target
+    ? parse('capabilities', await read(target, 'capabilities')) : undefined;
+  const packages = await verifiedPackages(dirname(path), catalog, host);
+  if (cmd === 'import') {
+    await publish(target, packages, index, catalog);
+    return console.log('Imported', join(target, 'catalog.json'), '– verified packages:', packages.length);
+  }
+  for (const { manifest } of catalog.releases) console.log('Verified', manifest.id, manifest.version);
+  console.log('Verified', packages.length, 'releases');
+}
+
 async function run([cmd, ...args]) {
-  if (cmd === 'catalog') return catalog(args);
+  if (['catalog', 'verify', 'import'].includes(cmd)) return catalogCommand(cmd, args);
   const [arg, target, ...extra] = args;
   if (extra.length) throw new Error(help);
   if (!cmd || cmd === '--help') return console.log(help);
@@ -143,10 +213,6 @@ async function run([cmd, ...args]) {
     await writeFile(join(target, release.path), bytes, { flag: 'wx' });
     await writeFile(join(target, 'release.json'), JSON.stringify(release, null, 2) + '\n', { flag: 'wx' });
     return console.log(release.sha256, release.path);
-  }
-  if (cmd === 'verify' && arg) {
-    const count = await verify(arg, target, true);
-    return console.log('Verified', count, 'releases');
   }
   throw new Error(help);
 }

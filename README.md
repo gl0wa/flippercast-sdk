@@ -40,7 +40,22 @@ node bin/flippercast.js verify out/catalog.json examples/capabilities.json
 
 Supply 1–64 regular packages with distinct app IDs and distinct lowercase basenames such as `signal.fcp.json`. Each basename becomes a sibling of `catalog.json`. The CLI rejects package symlinks, `..` path components, invalid metadata and existing destinations. It checks the 16 KiB package and 256 KiB serialized catalog limits before creating the directory.
 
-Use a local filesystem with hard links. The CLI copies the original bytes, reads back and verifies the releases, then links the completed index into place as `catalog.json`. It attempts cleanup on errors or Ctrl+C. A forced stop may leave an incomplete directory. Discard it if the index is missing, otherwise run `verify` before using it. Always rebuild into a fresh directory.
+## Import and compare local snapshots
+
+`import` checks the whole catalog before creating a fresh directory. It copies the original index bytes as `catalog.json` and only the referenced packages, preserving their bytes and names. Empty catalogs are valid. No URLs are fetched and no apps are installed.
+
+```sh
+node bin/flippercast.js import examples/catalog.json first
+node bin/flippercast.js verify first/catalog.json examples/capabilities.json
+# After obtaining another snapshot from the same origin
+node bin/flippercast.js import incoming/catalog.json next --previous first/catalog.json
+```
+
+Choose separate directories for independent sources, even when they claim the same catalog or app ID. Treat publisher and repository fields as unverified claims. A digest only checks consistency with the supplied index. Review the origin, publisher and permissions yourself before accepting an update.
+
+Use `--previous` with `catalog`, `import` or `verify` to compare against a trusted index from that origin. The CLI reads just the previous index. It rejects changes to the catalog ID, publisher or source URL, app downgrades and any change to an existing app version, including path, digest, manifest or release extensions. Bump the version for edits. Apps can be added or omitted. Repeat `--previous` for older indexes to cover apps that disappeared and returned. The CLI keeps no history beyond the indexes you supply.
+
+Use stable local directories under your control on a filesystem with hard links. Avoid `..` components and symlinks for the index, packages and their containing directories. Both writers reserve a new private directory, check the copied packages and index against the inputs, then link `catalog.json` into place last. They attempt cleanup on errors or Ctrl+C. A forced stop can leave a partial directory. Discard it if the index is missing, otherwise run `verify` before use. A cleanup warning after publication means the verified index is in place but `.catalog.tmp` may remain.
 
 ## Verify and integrate
 

@@ -162,3 +162,204 @@ test('catalog cleans up on interruption, failed readback or a competing index', 
     }
   }
 });
+
+test('import preserves exact multi-package snapshots and separates colliding sources', t => {
+  const { dir, cli } = workspace(t);
+  const dice = 'dice.fcp.json';
+  const signal = 'signal.fcp.json';
+  cli(0, 'init', 'dice', dice);
+  cli(0, 'init', 'signal', signal);
+  cli(0, 'catalog', 'incoming', ...metadata, dice, signal);
+  const source = join(dir, 'incoming/catalog.json');
+  writeFileSync(source, ' \n' + readFileSync(source, 'utf8') + '\t');
+  writeFileSync(join(dir, 'incoming/extra'), 'unreferenced');
+  cli(0, 'import', 'incoming/catalog.json', 'retained');
+  assert.deepEqual(readdirSync(join(dir, 'retained')).sort(), ['catalog.json', dice, signal]);
+  for (const file of ['catalog.json', dice, signal]) {
+    assert.deepEqual(readFileSync(join(dir, 'retained', file)), readFileSync(join(dir, 'incoming', file)));
+  }
+  cli(0, 'verify', 'retained/catalog.json', resolve('examples/capabilities.json'));
+
+  // A second source can even copy all the catalog claims. Its digest is internally
+  // consistent, so only the caller's choice of a trusted snapshot can catch this.
+  const different = Buffer.from(readFileSync(join(dir, dice), 'utf8').replace('"count": 1', '"count": 2'));
+  writeFileSync(join(dir, dice), different);
+  cli(0, 'catalog', 'second', ...metadata, dice);
+  cli(0, 'import', 'second/catalog.json', 'separate');
+  assert.deepEqual(readFileSync(join(dir, 'separate', dice)), different);
+  cli(1, 'import', 'second/catalog.json', 'retained');
+  assert.deepEqual(readFileSync(join(dir, 'retained', dice)), readFileSync('templates/dice.fcp.json'));
+  const previous = ['--previous', 'retained/catalog.json'];
+  for (const args of [
+    ['verify', 'second/catalog.json'], ['import', 'second/catalog.json', 'out'],
+    ['catalog', 'out', ...metadata, dice],
+  ]) {
+    assert.match(cli(1, ...args, ...previous).stderr, /immutable release changed for org.example.dice 1.0.0/);
+    assert.equal(existsSync(join(dir, 'out')), false);
+  }
+  for (const [i, key, value] of [
+    [1, 'id', 'org.other.store'], [5, 'publisher', 'Other'], [7, 'source', 'https://other.example/store'],
+  ]) {
+    assert.match(cli(1, 'catalog', 'out', ...metadata.with(i, value), signal, ...previous).stderr,
+      new RegExp('catalog ' + key + ' changed'));
+    assert.equal(existsSync(join(dir, 'out')), false);
+  }
+});
+
+test('history checks complete releases across removals and compares numeric versions', t => {
+  const { dir, cli } = workspace(t);
+  const file = 'dice.fcp.json';
+  const pkg = JSON.parse(readFileSync('templates/dice.fcp.json'));
+  function generate(version, out, ...args) {
+    pkg.manifest.version = version;
+    writeFileSync(join(dir, file), JSON.stringify(pkg));
+    cli(0, 'catalog', out, ...metadata, file, ...args);
+  }
+  generate('1.9.0', 'old');
+  const previous = ['--previous', 'old/catalog.json'];
+  generate('1.10.0', 'new', ...previous);
+  assert.match(cli(1, 'verify', 'old/catalog.json', '--previous', 'new/catalog.json').stderr, /downgrade/);
+  const prior = JSON.parse(readFileSync(join(dir, 'old/catalog.json')));
+  const [release] = prior.releases;
+  const incoming = join(dir, 'old/incoming.json');
+  writeFileSync(join(dir, 'empty.json'), JSON.stringify({ ...prior, releases: [] }));
+  const history = ['--previous', 'empty.json', ...previous];
+  for (const changed of [
+    { ...release, path: 'renamed.fcp.json' },
+    { ...release, extensions: { 'org.example.note': 'edited' } },
+    { ...release, manifest: { ...release.manifest, name: 'edited' } },
+  ]) {
+    writeFileSync(incoming, JSON.stringify({ ...prior, releases: [changed] }));
+    assert.match(cli(1, 'import', 'old/incoming.json', 'out', ...history).stderr, /immutable release/);
+    assert.equal(existsSync(join(dir, 'out')), false);
+  }
+  prior.releases = [Object.fromEntries(Object.entries(release).reverse())];
+  writeFileSync(incoming, JSON.stringify(prior));
+  cli(0, 'import', 'old/incoming.json', 'out', ...history);
+  cli(0, 'import', 'empty.json', 'empty', ...previous);
+  assert.deepEqual(readdirSync(join(dir, 'empty')), ['catalog.json']);
+});
+
+test('reject unsafe or ambiguous references before opening any package', t => {
+  const { dir, cli } = workspace(t);
+  const index = JSON.parse(readFileSync('examples/catalog.json'));
+  const [release] = index.releases;
+  function reject(input, expected) {
+    writeFileSync(join(dir, 'index.json'), input);
+    const { stderr } = cli(1, 'import', 'index.json', 'out');
+    assert.match(stderr, expected);
+    assert.equal(existsSync(join(dir, 'out')), false);
+  }
+  for (const path of ['../dice.fcp.json', '/dice.fcp.json', 'a/dice.fcp.json', 'a\\dice.fcp.json',
+    '%2f.fcp.json', 'https://example.org/dice.fcp.json', 'dice.fcp.json?x', 'dice.fcp.json\0']) {
+    reject(JSON.stringify({ ...index, releases: [{ ...release, path }] }), /releases\/0\/path/);
+  }
+  reject(JSON.stringify({ ...index, releases: [release, { ...release, path: 'other.fcp.json' }] }),
+    /duplicate app ID/);
+  reject(JSON.stringify({ ...index, releases: [release, {
+    ...release, manifest: { ...release.manifest, id: 'org.example.other' },
+  }] }), /duplicate path/);
+  reject(JSON.stringify(index).replace('"path":', '"p\\u0061th":"other.fcp.json","path":'), /Duplicate JSON key/);
+  reject(JSON.stringify({ ...index, releases: Array(65).fill(release) }), /64/);
+});
+
+test('import refuses aliases and reports late package failures without partial success', t => {
+  const { dir, cli } = workspace(t);
+  cli(0, 'init', 'dice', 'dice.fcp.json');
+  cli(0, 'init', 'signal', 'signal.fcp.json');
+  cli(0, 'catalog', 'src', ...metadata, 'dice.fcp.json', 'signal.fcp.json');
+  const index = 'src/catalog.json';
+  const second = join(dir, 'src/signal.fcp.json');
+  symlinkSync('src', join(dir, 'alias'));
+  symlinkSync('.', join(dir, 'ancestor'));
+  symlinkSync(index, join(dir, 'link.json'));
+  for (const path of ['alias/catalog.json', 'ancestor/src/catalog.json', 'link.json', 'src/../src/catalog.json']) {
+    cli(1, 'import', path, 'out');
+  }
+  cli(1, 'catalog', 'out', ...metadata, 'alias/dice.fcp.json');
+  cli(1, 'import', index, 'alias/out');
+  cli(1, 'verify', index, '--previous', 'link.json');
+  assert.equal(existsSync(join(dir, 'src/out')), false);
+  const capabilities = JSON.parse(readFileSync('examples/capabilities.json'));
+  writeFileSync(join(dir, 'host.json'), JSON.stringify({ ...capabilities, permissions: [] }));
+  const incompatible = cli(1, 'verify', index, 'host.json');
+  assert.equal(incompatible.stdout, '');
+  assert.match(incompatible.stderr, /signal.fcp.json: Missing capability/);
+  unlinkSync(second);
+  assert.match(cli(1, 'import', index, 'out').stderr, /signal.fcp.json: ENOENT/);
+  symlinkSync('../signal.fcp.json', second);
+  cli(1, 'import', index, 'out');
+  unlinkSync(second);
+  const bytes = readFileSync(join(dir, 'signal.fcp.json'));
+  bytes[bytes.length - 1] = 32;
+  writeFileSync(second, bytes);
+  assert.match(cli(1, 'import', index, 'out').stderr, /SHA-256 mismatch/);
+  assert.equal(existsSync(join(dir, 'out')), false);
+});
+
+test('import bounds original bytes of packages, incoming indexes and retained history', t => {
+  const { dir, cli } = workspace(t);
+  const file = 'dice.fcp.json';
+  writeFileSync(join(dir, file), readFileSync('templates/dice.fcp.json', 'utf8').padEnd(16384));
+  cli(0, 'catalog', 'src', ...metadata, file);
+  const index = 'src/catalog.json';
+  const exact = readFileSync(join(dir, index), 'utf8').padEnd(262144);
+  writeFileSync(join(dir, index), exact);
+  cli(0, 'import', index, 'exact');
+  assert.equal(readFileSync(join(dir, 'exact/catalog.json'), 'utf8'), exact);
+  writeFileSync(join(dir, index), exact + ' ');
+  assert.match(cli(1, 'import', index, 'out').stderr, /catalog exceeds 262144/);
+  assert.match(cli(1, 'import', 'exact/catalog.json', 'out', '--previous', index).stderr, /catalog exceeds 262144/);
+  writeFileSync(join(dir, index), exact);
+  writeFileSync(join(dir, 'src', file), Buffer.alloc(16385));
+  assert.match(cli(1, 'import', index, 'out').stderr, /package exceeds 16384/);
+  assert.equal(existsSync(join(dir, 'out')), false);
+});
+
+test('interrupted imports and valid but substituted indexes never publish', t => {
+  const { dir, cli } = workspace(t);
+  cli(0, 'init', 'dice', 'dice.fcp.json');
+  cli(0, 'init', 'signal', 'signal.fcp.json');
+  cli(0, 'catalog', 'src', ...metadata, 'dice.fcp.json', 'signal.fcp.json');
+  cli(0, 'import', 'src/catalog.json', 'retained');
+  const args = ['import', 'src/catalog.json', 'out', '--previous', 'retained/catalog.json'];
+  for (const [file, fault, message] of [
+    ['signal.fcp.json', "await file.write(bytes.subarray(0, 3)); throw new Error('disk full')", /disk full/],
+    ['.catalog.tmp', "await write(bytes); process.emit('SIGTERM')", /interrupted/],
+    ['.catalog.tmp', "await write(JSON.stringify({ ...JSON.parse(bytes), releases: [] }))", /readback mismatch/],
+  ]) {
+    writeFileSync(join(dir, 'fault.mjs'), `
+      import fs from 'node:fs/promises';
+      import { syncBuiltinESMExports } from 'node:module';
+      const open = fs.open;
+      fs.open = async (path, flags) => {
+        const file = await open(path, flags);
+        if (path === 'out/${file}' && flags === 'wx') {
+          const write = file.writeFile.bind(file);
+          file.writeFile = async bytes => { ${fault} };
+        }
+        return file;
+      };
+      syncBuiltinESMExports();
+    `);
+    const run = spawnSync(process.execPath, ['--import', './fault.mjs', resolve('bin/flippercast.js'), ...args],
+      { cwd: dir, encoding: 'utf8' });
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, message);
+    assert.equal(existsSync(join(dir, 'out')), false);
+    cli(0, 'verify', 'retained/catalog.json');
+  }
+  // Failure to remove the temporary link after commit must not roll back a
+  // published index or report that retrying into the same directory is safe.
+  writeFileSync(join(dir, 'fault.mjs'), `
+    import fs from 'node:fs/promises';
+    import { syncBuiltinESMExports } from 'node:module';
+    fs.unlink = async () => { throw new Error('cleanup failed') };
+    syncBuiltinESMExports();
+  `);
+  const run = spawnSync(process.execPath, ['--import', './fault.mjs', resolve('bin/flippercast.js'), ...args],
+    { cwd: dir, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /Published with temporary file: cleanup failed/);
+  cli(0, 'verify', 'out/catalog.json');
+});
