@@ -1,8 +1,8 @@
 # FlipperCast SDK
 
-Build and check declarative TV apps for [FlipperCast](https://github.com/gl0wa/flippercast). SDK 1.0.0 includes five versioned contracts, a local packaging CLI, a browser module and a simulator. Experimental software. Hardware support and Cast registration are outside this repository.
+Build and check declarative TV apps for [FlipperCast](https://github.com/gl0wa/flippercast). SDK 1.1.0 includes five versioned contracts, a local packaging CLI, a browser module and a simulator. Experimental software. Hardware support and Cast registration are outside this repository.
 
-[Contract](CONTRACT.md) · [Schemas](schemas/1.0.0) · [Valid fixtures](examples) · [Invalid fixtures](test/invalid) · [Builds and browser downloads](https://github.com/gl0wa/flippercast-sdk/actions/workflows/check.yml)
+[Contract](CONTRACT.md) · [Schemas](schemas/) · [Valid fixtures](examples) · [Invalid fixtures](test/invalid) · [Builds and browser downloads](https://github.com/gl0wa/flippercast-sdk/actions/workflows/check.yml)
 
 ## Five-minute app walkthrough
 
@@ -17,7 +17,7 @@ node bin/flippercast.js init dice my-dice.fcp.json
 npm run simulator
 ```
 
-1. Open [the simulator](http://127.0.0.1:4173) in a modern browser. Choose **Open file** and load `my-dice.fcp.json`. The other templates are `signal`, `player` and `controller`.
+1. Open [the simulator](http://127.0.0.1:4173) in a modern browser. Choose **Open file** and load `my-dice.fcp.json`. The other templates are `signal`, `player`, `controller` and `workshop`.
 2. Change `manifest.id` to a name under a domain you control, e.g. `org.example.tabletop` for a test. Edit the author, project source, license, name and description. Set `main.action.count` to 2. Choose **Run preview** and press **OK** to roll. Try both modes. Change the count to 9 and run again to see the validation error.
 3. Restore a valid count and select **Export package**. Save the download as `tabletop.fcp.json` in the repository root. Stop the simulator with Ctrl+C. Exporting writes fresh bytes, so always regenerate the release after edits.
 4. Build a verified local catalog in a new directory. Replace the example catalog ID, name, publisher and public HTTPS repository URL with your own before sharing.
@@ -33,6 +33,12 @@ node bin/flippercast.js verify out/catalog.json examples/capabilities.json
 5. Copy the index and referenced files together to a local snapshot or your chosen static HTTPS origin. Keep each version at a fresh immutable filename or snapshot. For a public submission, review the [catalog project](https://github.com/gl0wa/flippercast-catalog) and submit a PR explicitly using your own GitHub account. The tools never upload files.
 
 **Simulator scope** — The page binds to loopback and has no backend, telemetry, external fonts or network APIs for packages. Tap the remote or press arrows and Enter with page focus. Signal readings, controller slots, playback state and the esp32-s2 capability profile are synthetic. Hybrid mode exercises compatibility only. There is no Google CAF, real audio, device discovery or hardware access. Real hybrid receivers depend on proprietary Google services. The standalone SDK has no vendor runtime dependency beyond the host browser or Node.js.
+
+## Try Workshop
+
+Select **Workshop** in the simulator or run `node bin/flippercast.js init workshop puzzle.fcp.json` and open the file. Select a track with the arrows and press OK to rotate it. **Run preview** resets the puzzle. To try another activity, set `main.activity` to an ID from the [package schema](schemas/1.1.0/package.json) and run again.
+
+Workshop packages request no permissions. The simulator includes all 16 activities. A receiver must supply its own renderer and advertise compatible SDK and runtime versions. The [example host](examples/capabilities.json) still represents a 1.0.0 host, so verification against it will report both version requirements.
 
 ## Build an offline catalog
 

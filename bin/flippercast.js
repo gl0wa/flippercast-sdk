@@ -11,7 +11,7 @@ flippercast catalog <new-directory> --namespace <catalog-id> --name <name>
   --publisher <publisher> --source <https-repo> [--previous <catalog.json>]... <name.fcp.json>...
 flippercast import <catalog.json> <new-directory> [--previous <catalog.json>]...
 flippercast verify <catalog.json> [capabilities.json] [--previous <catalog.json>]...
-flippercast init <dice|signal|player|controller> <new-file>`;
+flippercast init <dice|signal|player|controller|workshop> <new-file>`;
 
 // Limit reads even if a file grows after stat. Reject symlinks, pipes and devices.
 async function read(path, kind) {
@@ -196,7 +196,7 @@ async function run([cmd, ...args]) {
   const [arg, target, ...extra] = args;
   if (extra.length) throw new Error(help);
   if (!cmd || cmd === '--help') return console.log(help);
-  if (cmd === 'init' && target && ['dice', 'signal', 'player', 'controller'].includes(arg)) {
+  if (cmd === 'init' && target && ['dice', 'signal', 'player', 'controller', 'workshop'].includes(arg)) {
     const bytes = await read(new URL('../templates/' + arg + '.fcp.json', import.meta.url), 'package');
     parse('package', bytes);
     await writeFile(target, bytes, { flag: 'wx' });

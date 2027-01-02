@@ -40,7 +40,21 @@ test('loopback-only browser, offline input, import, export, CSP and narrow layou
   }
   await page.click('[data-key=ArrowRight]');
   assert.equal(await text('result'), 'Player 2');
+  await page.selectOption('#template', 'workshop');
+  const canvas = page.locator('#workshop');
+  await canvas.waitFor();
+  assert.match(await text('permissions'), /None/);
+  const frame = () => canvas.evaluate(c => c.toDataURL());
+  const initial = await frame();
+  await canvas.press('ArrowDown');
+  const moved = await frame();
+  assert.ok(moved !== initial);
+  await page.click('[data-key=Enter]');
+  assert.ok(await frame() !== moved);
+  await page.click('#run');
+  assert.ok(await frame() === initial);
   await page.setInputFiles('#file', 'examples/dice.fcp.json');
+  await canvas.waitFor({ state: 'hidden' });
   await page.getByText('Pocket Dice', { exact: true }).waitFor();
   const data = JSON.parse(await page.inputValue('#editor'));
   data.manifest.name = '<img src="https://invalid.example/">';
