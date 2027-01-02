@@ -1,3 +1,4 @@
+import { Workshop } from './workshop.js';
 import { parse, compatibility, limits } from './dist/sdk.js';
 import templates from './dist/templates.js';
 
@@ -6,13 +7,22 @@ const editor = byId('editor');
 const status = byId('status');
 const file = byId('file');
 const host = {
-  schemaVersion: '1.0.0', sdk: '1.0.0', runtime: '1.0.0', board: 'esp32-s2',
+  schemaVersion: '1.0.0', sdk: '1.1.0', runtime: '1.1.0', board: 'esp32-s2',
   permissions: ['signal.wifi', 'signal.subghz', 'controller.input', 'player.sd'],
 };
+const activity = byId('workshop');
+let running;
 let main;
 let index;
 let playing;
 let turns;
+
+function stopWorkshop() {
+  running?.close();
+  running = undefined;
+  activity.hidden = true;
+  byId('pad').classList.remove('workshop');
+}
 
 function show(result, detail) {
   byId('result').textContent = result;
@@ -20,7 +30,11 @@ function show(result, detail) {
 }
 
 function handle(key) {
-  if (!main) return;
+  if (!main || key === undefined) return;
+  if (running) {
+    running.input(key === 'Enter' ? 'ok' : key.slice(5).toLowerCase());
+    return;
+  }
   const delta = Number(key === 'ArrowRight') - Number(key === 'ArrowLeft');
   const ok = key === 'Enter';
   if (main.type === 'action') {
@@ -44,6 +58,7 @@ function handle(key) {
 }
 
 function clear(message, error = false) {
+  stopWorkshop();
   main = undefined;
   status.textContent = message;
   status.classList.toggle('error', error);
@@ -64,6 +79,7 @@ function preview(bytes, save = false) {
     }
     const reasons = compatibility(manifest, { ...host, mode: byId('mode').value });
     if (reasons.length) return clear('Incompatible · ' + reasons.join(', '), true);
+    stopWorkshop();
     main = view;
     turns = index = 0;
     playing = false;
@@ -72,12 +88,19 @@ function preview(bytes, save = false) {
     byId('name').textContent = manifest.name;
     byId('permissions').textContent = 'esp32-s2 · Permissions · ' + (manifest.permissions.join(', ') || 'None');
     byId('hint').textContent = {
+      workshop: 'Use the arrows and OK · Click the screen for keyboard control',
       action: 'OK or Enter · ' + main.label,
       signal: '← → Switch band · OK Sample',
       player: '← → Change track · OK Play / pause',
       controller: '← → Select player · OK Press',
     }[main.type];
-    if (main.type === 'action') show(main.action.count + 'd' + main.action.sides, manifest.description);
+    if (main.type === 'workshop') {
+      show('', '');
+      activity.hidden = false;
+      activity.setAttribute('aria-label', manifest.description);
+      byId('pad').classList.add('workshop');
+      running = Workshop.mount(activity, main.activity);
+    } else if (main.type === 'action') show(main.action.count + 'd' + main.action.sides, manifest.description);
     else handle('');
   } catch (error) {
     clear(error.message, true);
@@ -110,7 +133,8 @@ editor.oninput = () => clear('Edited · Run preview to validate');
 byId('pad').onclick = event => handle(event.target.dataset.key);
 document.addEventListener('keydown', event => {
   if (event.target.matches('textarea, select, button, input')) return;
-  if (['Enter', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
+  if (['Enter', 'ArrowLeft', 'ArrowRight'].includes(event.key) ||
+      (running && ['ArrowUp', 'ArrowDown'].includes(event.key))) {
     event.preventDefault();
     handle(event.key);
   }

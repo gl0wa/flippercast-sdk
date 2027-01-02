@@ -46,6 +46,17 @@ const metadata = [
   '--publisher', 'Local Publisher', '--source', 'https://example.org/library',
 ];
 
+test('init workshop keeps the 1.0 envelope and requires a 1.1 host', t => {
+  const { dir, cli } = workspace(t);
+  const file = 'workshop.fcp.json';
+  cli(0, 'init', 'workshop', file);
+  assert.deepEqual(readFileSync(join(dir, file)), readFileSync('templates/' + file));
+  cli(0, 'catalog', 'out', ...metadata, file);
+  cli(0, 'verify', 'out/catalog.json');
+  assert.match(cli(1, 'verify', 'out/catalog.json', resolve('examples/capabilities.json')).stderr,
+    /runtime requires \^1\.1\.0/);
+});
+
 test('catalog builds verified single and multiple releases from init, preserving bytes and order', t => {
   const { dir, cli } = workspace(t);
   assert.match(cli(0, '--help').stdout, /catalog .*--namespace/);

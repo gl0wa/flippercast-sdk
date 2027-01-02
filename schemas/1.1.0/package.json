@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.1.0/package.json",
+  "title": "FlipperCast SDK 1.1.0 package (1.0.0 envelope)",
+  "type": "object",
+  "if": {
+    "required": ["main"],
+    "properties": {
+      "main": {
+        "type": "object",
+        "required": ["type"],
+        "properties": { "type": { "const": "workshop" } }
+      }
+    }
+  },
+  "then": {
+    "additionalProperties": false,
+    "required": ["schemaVersion", "manifest", "main"],
+    "properties": {
+      "schemaVersion": { "const": "1.0.0" },
+      "manifest": {
+        "$ref": "../1.0.0/manifest.json",
+        "type": "object",
+        "properties": {
+          "permissions": { "const": [] },
+          "sdk": { "const": "^1.1.0" },
+          "runtime": { "const": "^1.1.0" },
+          "boards": { "const": ["any"] },
+          "modes": { "const": ["local", "hybrid"] }
+        }
+      },
+      "main": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["type", "activity"],
+        "properties": {
+          "type": { "const": "workshop" },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "relay", "resistor", "morse", "pixel", "focus", "cargo", "led", "antenna",
+              "display", "duel", "uart", "score", "bits", "orbit", "lapse", "logic"
+            ]
+          }
+        }
+      },
+      "extensions": { "$ref": "../1.0.0/common.json#/$defs/extensions" }
+    }
+  },
+  "else": { "$ref": "../1.0.0/package.json" }
+}

@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "manifest": {
+    "schemaVersion": "1.0.0",
+    "id": "org.example.workshop",
+    "version": "1.0.0",
+    "name": "Track Puzzle",
+    "description": "Use the arrows to select a track and OK to rotate it. Connect the lamp to power.",
+    "author": "Example Studio",
+    "source": "https://github.com/gl0wa/flippercast-sdk",
+    "license": "MIT",
+    "category": "games",
+    "artwork": {"glyph": "GRID", "color": "#245B79"},
+    "entry": "main",
+    "runtime": "^1.1.0",
+    "sdk": "^1.1.0",
+    "boards": ["any"],
+    "modes": ["local", "hybrid"],
+    "permissions": []
+  },
+  "main": {
+    "type": "workshop",
+    "activity": "relay"
+  }
+}

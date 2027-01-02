@@ -5,9 +5,12 @@ import { build } from 'esbuild';
 
 // Compile trusted, local schemas at build time. Clients never compile user code.
 const ajv = new Ajv2020({ strict: true, ownProperties: true, code: { source: true } });
+// The 1.1 package schema delegates existing views to the original schema.
+ajv.addSchema(JSON.parse(readFileSync('schemas/1.0.0/package.json')));
 const validators = {};
 for (const kind of ['common', 'manifest', 'package', 'release', 'catalog', 'capabilities']) {
-  const schema = JSON.parse(readFileSync(`schemas/1.0.0/${kind}.json`));
+  const version = kind === 'package' ? '1.1.0' : '1.0.0';
+  const schema = JSON.parse(readFileSync(`schemas/${version}/${kind}.json`));
   ajv.addSchema(schema);
   if (kind !== 'common') validators[kind] = schema.$id;
 }
@@ -24,6 +27,6 @@ const notices = [...dependencies].sort().map(dir =>
   dir.slice('node_modules/'.length) + '\n' + readFileSync(dir + '/LICENSE', 'utf8'));
 writeFileSync('dist/THIRD_PARTY.txt', notices.join('\n\n'));
 
-const templates = Object.fromEntries(['dice', 'signal', 'player', 'controller'].map(kind =>
+const templates = Object.fromEntries(['dice', 'signal', 'player', 'controller', 'workshop'].map(kind =>
   [kind, readFileSync('templates/' + kind + '.fcp.json', 'utf8')]));
 writeFileSync('dist/templates.js', 'export default ' + JSON.stringify(templates) + ';\n');

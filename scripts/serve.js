@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url';
 
 const files = new Map([
   ['/', ['simulator/index.html', 'text/html']],
+  ['/workshop.js', ['simulator/workshop.js', 'text/javascript']],
   ['/style.css', ['simulator/style.css', 'text/css']],
   ['/app.js', ['simulator/app.js', 'text/javascript']],
   ['/dist/sdk.js', ['dist/sdk.js', 'text/javascript']],

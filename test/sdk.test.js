@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { Workshop } from '../simulator/workshop.js';
 import { compatibility, limits, makeRelease, parse, validate, verifyPackage } from '../dist/sdk.js';
 
 const fixture = kind => readFileSync('examples/' + (kind === 'package' ? 'dice.fcp' : kind) + '.json');
@@ -82,11 +83,41 @@ test('unknown capabilities, paths, script and privilege escalation fail closed',
   assert.deepEqual(parse('package', json(pkg)), pkg);
 });
 
-test('templates work with the example host, incompatible constraints are explained', () => {
+test('Workshop accepts exactly the built-in activities and requires the 1.1 host profile', async () => {
+  const pkg = parse('package', readFileSync('templates/workshop.fcp.json'));
+  const schema = JSON.parse(readFileSync('schemas/1.1.0/package.json'));
+  assert.equal(schema.$id, 'https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.1.0/package.json');
+  const activities = schema.then.properties.main.properties.activity.enum;
+  assert.equal(activities.length, 16);
+  assert.deepEqual(activities.toSorted(), Workshop.ids().sort());
+  for (const activity of activities) {
+    const main = { type: 'workshop', activity };
+    const bytes = json({ ...pkg, main });
+    const release = await makeRelease(bytes, activity + '.fcp.json');
+    assert.deepEqual((await verifyPackage(bytes, release)).main, main);
+  }
+  for (const main of [
+    { type: 'workshop' }, { ...pkg.main, activity: 'toString' }, { ...pkg.main, activity: 1 },
+    { ...pkg.main, script: 'run' }, { ...pkg.main, url: 'https://example.org' },
+  ]) assert.throws(() => parse('package', json({ ...pkg, main })), /main/);
+  for (const change of [
+    { permissions: ['player.sd'] }, { boards: ['esp32-s2'] }, { modes: ['local'] },
+    { modes: ['hybrid', 'local'] }, { sdk: '^1.0.0' }, { runtime: '^1.0.0' }, { runtime: '^1.2.0' },
+  ]) {
+    const manifest = { ...pkg.manifest, ...change };
+    assert.throws(() => parse('package', json({ ...pkg, manifest })), /manifest/);
+  }
+  assert.throws(() => parse('package', json({ ...pkg, schemaVersion: '1.1.0' })), /unsupported schema/);
+  assert.deepEqual(compatibility(pkg.manifest, sample('capabilities')),
+    ['runtime requires ^1.1.0', 'sdk requires ^1.1.0']);
+});
+
+test('templates work with the simulator versions, incompatible constraints are explained', () => {
   const host = sample('capabilities');
   for (const name of readdirSync('templates')) {
     const { manifest } = parse('package', readFileSync('templates/' + name));
-    assert.deepEqual(compatibility(manifest, host), []);
+    assert.deepEqual(compatibility(manifest, { ...host, sdk: '1.1.0', runtime: '1.1.0' }), []);
+    if (name !== 'workshop.fcp.json') assert.deepEqual(compatibility(manifest, host), []);
   }
   const m = sample('manifest');
   Object.assign(m, { sdk: '^1.2.3', runtime: '^2.0.0', modes: ['hybrid'], boards: ['esp32-c3'],
